@@ -1,0 +1,38 @@
+name: Publicar jogo normal
+on:
+  workflow_dispatch:
+    inputs:
+      sha256:
+        description: SHA-256 do HTML normal aprovado
+        required: true
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verificar e separar somente a versão normal e as licenças
+        env:
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          test "$(sha256sum site/index.html | cut -d ' ' -f1)" = "$SHA"
+          grep -Fq TLOC_save1 site/index.html
+          if grep -Fq TLOC_debug_save1 site/index.html; then exit 1; fi
+          mkdir public
+          cp site/index.html site/Licencas.txt public/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4
